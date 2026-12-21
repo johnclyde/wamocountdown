@@ -43,6 +43,7 @@ function create() {
   return {
     deck: practice,
     slide: 0,
+    scoreView: false,
     round: 0,
     clock: 'stopped',
     left: 0,
@@ -70,6 +71,7 @@ function setSlide(m, i, now, mode) {
   const duration = m.deck[i].timeMS
   Object.assign(m, {
     slide: i,
+    scoreView: false,
     round: m.round + 1,
     buzz: null,
     tried: [false, false],
@@ -105,7 +107,21 @@ function act(m, cmd, now, seat = null) {
     return true
   }
   if (seat !== null) return false
+  // The score is a shared intermission, never an extra row in an exported deck.
+  if (m.scoreView && ['start', 'read', 'restart', 'clear'].includes(kind)) return false
   switch (kind) {
+    case 'scoreView':
+      if (
+        typeof value !== 'boolean' ||
+        m.scoreView === value ||
+        m.buzz !== null ||
+        m.left !== 0 ||
+        !['stopped', 'expired'].includes(m.clock)
+      )
+        return false
+      m.scoreView = value
+      m.round++
+      break
     case 'move':
       if (!Number.isInteger(value) || !m.deck[value] || value === m.slide) return false
       setSlide(m, value, now, m.reading ? 'reading' : 'running')

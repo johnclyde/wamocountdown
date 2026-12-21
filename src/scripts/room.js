@@ -1,4 +1,5 @@
 import { $, esc, icon, math, copy } from './ui.js'
+import { describe, outcome } from './steps.mjs'
 import { hostControls } from './host.js'
 
 const socket = io({ autoConnect: false })
@@ -149,6 +150,22 @@ function score(m) {
     })
     .join('')
 }
+function standings(m) {
+  const showing = m.scoreView
+  $('standings').hidden = !showing
+  $('stage').hidden = $('news').hidden = $('score').hidden = showing
+  if (!showing) return
+  const name = m.question.timeMS
+    ? describe(m.question, m.number).title.toLowerCase()
+    : 'problem ' + m.number
+  $('scoreHeading').textContent =
+    m.scores.includes(3) || m.slide === m.total - 1 ? 'Final score' : 'Score after ' + name
+  for (const [i, side] of ['left', 'right'].entries()) {
+    $(side + 'Name').textContent = m.labels[i]
+    $(side + 'Points').textContent = m.scores[i]
+  }
+  $('outcome').textContent = outcome(m)
+}
 function open(m) {
   return ['running', 'reading'].includes(m.clock) && m.buzz === null
 }
@@ -201,13 +218,10 @@ function news(m) {
   else if (m.clock === 'paused') msg = 'Clock paused'
   else if (m.ruling && open(m)) msg = m.labels[1 - m.ruling.seat] + ' can still buzz'
   else if (open(m)) msg = m.clock === 'reading' ? 'Reading period · Buzzers open' : 'Buzzers open'
-  else if (!m.question.timeMS)
-    msg = state.host
-      ? m.slide === m.total - 1
-        ? 'End of deck'
-        : 'Ready for the next slide'
-      : 'Waiting for the next slide'
-  else msg = 'Buzzers closed'
+  else if (!m.question.timeMS) {
+    if (m.scores.includes(3) || describe(m.question, m.number).type === 'answer') msg = outcome(m)
+    else msg = m.number ? 'Break between problems' : 'First to three points wins'
+  } else msg = 'Buzzers closed'
   n.innerHTML =
     '<strong>' +
     icon(who !== null ? 'bolt' : n.classList.contains('won') ? 'yes' : 'slides') +
@@ -268,7 +282,7 @@ socket.on('state', (s) => {
   $('role').textContent = s.host ? 'Host' : s.seat < 0 ? 'Spectator' : 'Player ' + (s.seat + 1)
   $('invite').hidden = $('hostPanel').hidden = $('hostControls').hidden = !s.host
   $('arena').classList.toggle('guest', !s.host)
-  $('player').hidden = s.seat < 0
+  $('player').hidden = s.seat < 0 || m.scoreView || !m.question.timeMS
   $('buzz').disabled = !canBuzz()
   $('buzz').className = 't' + s.seat
   $('buzz').querySelector('span').textContent = canBuzz()
@@ -283,11 +297,8 @@ socket.on('state', (s) => {
     $('problem').classList.toggle('long', m.question.statement.length > 145)
   }
   if (sound && old && m.buzz !== null && m.buzz !== old.buzz) tones[m.buzz].play().catch(() => {})
-  $('questionNo').textContent = m.question.timeMS
-    ? 'Question ' + m.number
-    : m.question.statement.startsWith('Answer:')
-      ? 'Answer ' + m.number
-      : 'Untimed slide'
+  $('clock').parentElement.hidden = !m.question.timeMS
+  $('questionNo').textContent = describe(m.question, m.number).title
   $('part').textContent = 'Slide ' + (m.slide + 1) + ' of ' + m.total
   $('clockState').textContent =
     m.buzz !== null
@@ -302,6 +313,7 @@ socket.on('state', (s) => {
             expired: 'Time’s up',
           }[m.clock]
   score(m)
+  standings(m)
   tick()
   news(m)
   if (s.host) host.render(s)

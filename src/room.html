@@ -173,7 +173,16 @@
         <div class="workspace">
           <div class="board">
             <div class="versus" id="score"></div>
-            <div class="card stage">
+            <section id="standings" aria-live="polite" aria-atomic="true" hidden>
+              <small id="scoreHeading"></small>
+              <div class="totals">
+                <div><strong id="leftName"></strong><b id="leftPoints"></b></div>
+                <span aria-hidden="true">–</span>
+                <div><strong id="rightName"></strong><b id="rightPoints"></b></div>
+              </div>
+              <p id="outcome"></p>
+            </section>
+            <div id="stage" class="card stage">
               <div class="row"><small id="questionNo"></small><span class="end" id="part"></span></div>
               <div id="problem" class="math"></div>
               <div class="clockline">
@@ -192,15 +201,12 @@
                 <button id="stop" class="square" title="End timer" aria-label="End timer">
                   <i data-icon="stop"></i>
                 </button>
-                <button
-                  id="back"
-                  class="end square"
-                  title="Previous slide (left arrow)"
-                  aria-label="Previous slide"
-                >
+                <button id="back" class="end square" aria-label="Back">
                   <i data-icon="left"></i>
                 </button>
-                <button id="next" class="primary">Next slide<i data-icon="right"></i></button>
+                <button id="next" class="primary">
+                  <span id="nextLabel"></span><i data-icon="right"></i>
+                </button>
               </div>
               <div id="confirm" role="group" aria-label="Confirm action" hidden>
                 <strong id="prompt"></strong>
