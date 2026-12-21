@@ -1,18 +1,25 @@
 {
   "name": "countdown",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "WAMO Countdown math rounds with a live scoreboard and two buzzers",
+  "main": "src/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/*.test.cjs",
+    "start": "node src/index.js",
+    "test:browser": "node tests/browser.mjs"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/space-grotesk": "5.3.1",
     "express": "^5.1.0",
-    "jsonwebtoken": "^9.0.2",
+    "katex": "0.16.22",
     "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
   }
 }

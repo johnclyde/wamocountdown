@@ -1,320 +1,42 @@
-const express = require("express");
-const { createServer } = require("http");
-const { Server } = require("socket.io");
-const path = require('path');
-
-const fs = require("fs")
-const jwt = require('jsonwebtoken');
-
-const app = express();
-const server = createServer(app);
-const io = new Server(server);
-
-let ROOMS = {
-    "WAMO": {
-        adminList: {},
-        key: "countdown",
-        devices: {},
-        questions: [
-            {"statement": "WAMO Countdown Platform", "timeMS": 0},
-            {"statement": "Test Slide (the answer is 1434)", "timeMS": 10000},
-            {"statement": "Answer: 1434", "timeMS": 0}
-        ],
-        timing: {
-            start: 0,
-            duration: 0,
-            elapsed: 0,
-            state: "stopped"
-        },
-        waiting: true,
-        cur: 0,
-        competitor: {
-            competitor1: null,
-            competitor2: null
-        },
-        competitorNames: {},
-        buzzed: {
-            competitor1: false,
-            competitor2: false,
-            lastBuzzer: null
-        },
-        scores: {
-            player1: 0,
-            player2: 0
-        }
-    }
-} // Room Name : Room Key
-
-io.on("connection", (socket) => {
-    // ...
-
-    socket.on("clientJoin", (data) => {
-        socket.join(data.room)
-        ROOMS[data.room].devices[socket.id] = {
-            name: data.name,
-            status: false,
-        }
-
-        io.to(data.room + "_ADMIN").emit("roomStateUpdate", {
-            room: data.room,
-            identifier: "devices",
-            data: ROOMS[data.room].devices
-        })
-
-    })
-
-    socket.on("adminJoin", (data) => {
-        socket.join([data.room, data.room + "_ADMIN"])
-        socket.emit("adminJoin", ROOMS[data.room])
-
-        ROOMS[data.room].adminList[socket.id] = data.username
-        io.to(data.room + "_ADMIN").emit("roomStateUpdate", {
-            room: data.room,
-            identifier: "adminList",
-            data: ROOMS[data.room].adminList
-        })
-    })
-
-    socket.on("disconnecting", (reason) => {
-        let curRoom = "";
-        for (let room of socket.rooms){
-            if (!ROOMS.hasOwnProperty(room)){
-                continue;
-            }
-
-
-            if (ROOMS[room].devices.hasOwnProperty(socket.id)){
-                delete ROOMS[room].devices[socket.id]
-                curRoom = room
-            }
-
-            if (ROOMS[room].adminList.hasOwnProperty(socket.id)){
-                delete ROOMS[room].adminList[socket.id]
-                io.to(room + "_ADMIN").emit("roomStateUpdate", {
-                    room: room,
-                    identifier: "adminList",
-                    data: ROOMS[room].adminList
-                })
-            }
-
-            if (socket.id === ROOMS[room].competitor.competitor1){
-                ROOMS[room].competitor.competitor1 = null
-            }
-
-            if (socket.id === ROOMS[room].competitor.competitor2) {
-                ROOMS[room].competitor.competitor2 = null
-            }
-        }
-
-
-        if (!ROOMS.hasOwnProperty(curRoom)){
-            return;
-        }
-
-
-        io.to(curRoom).emit("roomStateUpdate", {
-            room: curRoom,
-            identifier: 'competitor',
-            data: ROOMS[curRoom].competitor
-        })
-
-        io.to(curRoom).emit("roomStateUpdate", {
-            room: curRoom,
-            identifier: 'devices',
-            data: ROOMS[curRoom].devices
-        })
-    })
-
-    socket.on("clientAccept", (data) => {
-        let id = data.id
-        let room = data.room
-
-        io.to(room + "_ADMIN").emit("clientAccept", data)
-        io.to(id).emit("clientAccept", ROOMS[room])
-
-        ROOMS[room].devices[id].status = true
-
-        io.to(room + "_ADMIN").emit("roomStateUpdate", {
-            room: room,
-            identifier: 'devices',
-            data: ROOMS[room].devices
-        })
-
-    })
-
-    socket.on("clientDeny", (data) => {
-        let id = data.id
-        let room = data.room
-
-        io.to(room + "_ADMIN").emit("clientDeny", data)
-        io.to(id).emit("clientDeny", data)
-        delete ROOMS[room].devices[id]
-
-        io.to(room + "_ADMIN").emit("roomStateUpdate", {
-            room: room,
-            identifier: 'devices',
-            data: ROOMS[room].devices
-        })
-    })
-
-    socket.on("clientSwitch", (data) => {
-        let room = data.room
-
-        ROOMS[room].cur = data.cur
-
-        io.to(room + "_ADMIN").emit("clientSwitch", data)
-        io.to(room).emit("clientSwitch", data)
-    })
-
-    socket.on("clientUpload", (data) => {
-        let room = data.room
-
-        ROOMS[room].cur = 0
-
-        ROOMS[room].questions = data.code
-
-        io.to(room + "_ADMIN").emit("adminJoin", ROOMS[room])
-        io.to(room).emit("clientUpload", data)
-    })
-
-    socket.on("updateNames", (data) => {
-        let room = data.room
-
-        io.to(room).emit("updateNames", data)
-    })
-
-
-    socket.on("assignCompetitors", (data) => {
-        let room = data.room
-
-        io.to(room).emit("assignCompetitors", data)
-    })
-
-    socket.on("buzz", (data) => {
-        let room = data.room
-
-        io.to(room).emit("buzz", data)
-    })
-
-
-
-    socket.on("toggleWaitingRoom", (data) => {
-        let room = data.room
-
-        ROOMS[room].waiting = !ROOMS[room].waiting
-
-        io.to(room).emit("toggleWaitingRoom", ROOMS[room])
-    })
-
-    socket.on("roomStateUpdate", (payload) => {
-        let room = payload.room
-        let data = payload.data
-        let identifier = payload.identifier
-
-        ROOMS[room][identifier] = data
-
-
-        io.to(room).emit("roomStateUpdate", payload)
-
-        if (identifier === "cur" && ROOMS[room].questions){
-            ROOMS[room]["timing"] = {
-                start: Date.now(),
-                duration: ROOMS[room].questions[Number(data)].timeMS,
-                elapsed: 0,
-                state: "running"
-            }
-
-            ROOMS[room]["buzzed"] = {
-                competitor1: false,
-                competitor2: false,
-                lastBuzzer: null
-            }
-
-            io.to(room).emit("roomStateUpdate", {
-                room: room,
-                identifier: "timing",
-                data: ROOMS[room]["timing"]
-            })
-
-            io.to(room).emit("roomStateUpdate", {
-                room: room,
-                identifier: "buzzed",
-                data: ROOMS[room]["buzzed"]
-            })
-        }
-    })
-
-    socket.on("adminRoomStateUpdate", (payload) => {
-        let room = payload.room
-        let data = payload.data
-        let identifier = payload.identifier
-
-        ROOMS[room][identifier] = data
-
-
-        io.to(room + "_ADMIN").emit("roomStateUpdate", payload)
-    })
-});
-
-
-
-app.get("/", (req, res) => {
-    res.sendFile(__dirname + "/lander.html")
-})
-
-app.get("/admin", (req, res) => {
-    res.sendFile(__dirname + "/admin.html")
-})
-
-app.get("/creator", (req, res) => {
-    res.sendFile(__dirname + "/creator.html")
-})
-
-app.get("/sync", (req, res) => {
-    let client_time = req.query.client_time;
-    let server_time = Date.now();
-
-    let server_client_request_diff_time = server_time - client_time;
-
-    return res.json({diff: server_client_request_diff_time, server_time: server_time})
-})
-
-app.get("/play", (req, res) => {
-    let name = req.query.name
-    let key = req.query.key
-
-    if (!ROOMS.hasOwnProperty(req.query.room)){
-        res.redirect('/?err=0')
-        return
-    }
-
-    let room = req.query.room.toUpperCase()
-
-    if (ROOMS[room].key !== key){
-        res.redirect('/?err=1')
-        return
-    }
-
-    if (!name){
-        res.redirect('/?err=2')
-        return
-    }
-    res.sendFile(__dirname + "/play.html")
-})
-
-app.get("/converter", (req, res) => {
-    res.sendFile(__dirname + "/converter.html")
-})
-
-app.use('/styles', express.static(path.join(__dirname, 'styles')));
-
-app.use('/scripts', express.static(path.join(__dirname, 'scripts')));
-
-app.use('/assets', express.static(path.join(__dirname, 'assets')));
-
-app.use('/fonts', express.static(path.join(__dirname, 'fonts')));
-
-
-server.listen(8000,() => {
-    console.log("Server online at port *:8000")
-});
+const express = require('express')
+const { createServer } = require('node:http')
+const path = require('node:path')
+const { Server } = require('socket.io')
+const { attach } = require('./rooms')
+
+function makeServer() {
+  const app = express()
+  const http = createServer(app)
+  const io = new Server(http, { maxHttpBufferSize: 1500000 })
+  attach(io)
+  for (const route of ['/', '/admin', '/play', '/creator', '/converter']) {
+    app.get(route, (_, res) =>
+      res.sendFile(
+        path.join(__dirname, ['/creator', '/converter'].includes(route) ? 'creator.html' : 'room.html'),
+      ),
+    )
+  }
+  app.get('/sync', (req, res) => {
+    const now = Date.now()
+    res
+      .set('Cache-Control', 'no-store')
+      .json({ diff: now - Number(req.query.client_time), server_time: now })
+  })
+  for (const dir of ['styles', 'scripts', 'fonts', 'assets'])
+    app.use('/' + dir, express.static(path.join(__dirname, dir)))
+  app.use('/katex', express.static(path.join(__dirname, '../node_modules/katex/dist')))
+  for (const font of ['inter', 'space-grotesk']) {
+    const file = font + '-latin-wght-normal.woff2'
+    app.get('/type/' + font, (_, res) =>
+      res.sendFile(path.join(__dirname, '../node_modules/@fontsource-variable', font, 'files', file)),
+    )
+  }
+  return { http, io }
+}
+if (require.main === module) {
+  const { http } = makeServer()
+  http.listen(Number(process.env.PORT || 8000), process.env.HOST, () =>
+    console.log('Countdown listening on port ' + http.address().port),
+  )
+}
+module.exports = { makeServer }

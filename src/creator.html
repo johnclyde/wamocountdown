@@ -1,57 +1,84 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="styles/creator.css">
-    <link rel="stylesheet" href="styles/cmu.css">
-    <title>Countdown Manager</title>
-
-    <link id="favicon" rel="icon" href="assets/alarmgreen.svg">
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" integrity="sha384-5TcZemv2l/9On385z///+d7MSYlvIEw9FuZTIdZ14vJLqWphw7e7ZPuOiCHJcFCP" crossorigin="anonymous">
-
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
-</head>
-<body>
-<header>
-    <div class="left">
-    ADMIN TOOLS
-    </div>
-    <div class="right">
-        <a href="/">Home</a>
-    </div>
-</header>
-
-<main>
-    <h1>Problem Creator</h1>
-
-    <div id="wrapper">
-
-    </div>
-
-    <div id="new">NEW PROBLEM</div>
-    <div id="buttons">
-        <a id="export" download="Countdown_Problems.json" href=""><button class="action">Export</button></a>
-        <button class="action" id="copy">Copy</button>
-    </div>
-</main>
-
-<template id="problem_template">
-    <div class="problem_wrapper">
-        <div class="numbering">SLIDE</div>
-        <div class="additional"><div><input data-id="1" value="45000" type="number"> PROBLEM TIME (IN MILLISECONDS)</div> <button><i class="fa-solid fa-trash"></i> DELETE PROBLEM</button></div>
-        <div class="problem">
-            <textarea data-id="1" placeholder="Enter BBCode text"></textarea>
-            <div id="render1" class="rendered"></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="stylesheet" href="/katex/katex.min.css" />
+    <link rel="stylesheet" href="/styles/cmu.css" />
+    <link rel="stylesheet" href="/styles/countdown.css" />
+    <script src="/katex/katex.min.js"></script>
+    <script src="/katex/contrib/auto-render.min.js"></script>
+    <title>Slide editor · Countdown</title>
+    <script type="module" src="/scripts/creator.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="/" class="brand"
+          ><img width="39" height="39" src="/assets/mark.svg" alt="" />Countdown<span>WAMO</span></a
+        ><a class="tool end" href="/">Back to rooms</a>
+      </nav>
+    </header>
+    <main class="editor">
+      <h1>Slide editor</h1>
+      <p>Write a question in plain text or LaTeX. Set the time to zero for an answer or a break.</p>
+      <div class="row control">
+        <button id="new" class="primary"><i data-icon="plus"></i>Add slide</button>
+        <button id="import">Import</button>
+        <button id="copy" class="end">Copy JSON</button>
+        <button id="download" class="dark">Download</button>
+      </div>
+      <div id="feedback" role="status"></div>
+      <textarea aria-label="Slide JSON ready to copy" hidden id="copyText" readonly></textarea>
+      <section class="card" id="tools" hidden>
+        <label>Open a slide deck<input type="file" id="file" accept=".json,application/json" /></label
+        ><br />
+        <label
+          >Or paste your JSON or Overleaf questions<textarea
+            rows="5"
+            id="source"
+            placeholder="\item What is $10\%$ of $50$? % 5"
+          ></textarea>
+        </label>
+        <p>
+          Start each question with \item and put the answer after %. You’ll get 45 seconds per question
+          and a separate answer slide.
+        </p>
+        <br />
+        <div class="row">
+          <button id="append" class="primary">Append slides</button><button id="dismiss">Close</button>
         </div>
-    </div>
-</template>
-
-
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js" integrity="sha384-cMkvdD8LoxVzGF/RPUKAcvmm49FQ0oxwDF3BGKtDXcEc+T1b2N+teh/OJfpU0jr6" crossorigin="anonymous"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js" integrity="sha384-hCXGrW6PitJEwbkoStFjeJxv+fSOOQKOPbJxSfM6G5sWZjAyWhXiTIIAmQqnlLlh" crossorigin="anonymous"></script>
-
-<script src="scripts/creator.js" type="module" defer></script>
-</body>
+      </section>
+      <div id="builder"></div>
+      <template id="slideForm">
+        <section class="card">
+          <div class="row">
+            <h2></h2>
+            <button class="square end" aria-label="Move up" data-action="up">
+              <i data-icon="up"></i>
+            </button>
+            <button class="square" aria-label="Move down" data-action="down">
+              <i data-icon="down"></i>
+            </button>
+            <button class="square" aria-label="Delete slide" data-action="delete">
+              <i data-icon="trash"></i>
+            </button>
+          </div>
+          <label
+            >Statement<textarea
+              placeholder="Find the sum of $12$ and $34$."
+              rows="3"
+              maxlength="12000"
+            ></textarea>
+          </label>
+          <label
+            >Time in seconds<input type="number" min="0" max="3600" step="0.001" value="45" required
+          /></label>
+          <small>Preview</small>
+          <div class="math"></div>
+        </section>
+      </template>
+    </main>
+  </body>
 </html>
