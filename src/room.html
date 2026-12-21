@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="stylesheet" href="/katex/katex.min.css" />
+    <link rel="stylesheet" href="/styles/cmu.css" />
+    <link rel="stylesheet" href="/styles/countdown.css" />
+    <script src="/katex/katex.min.js"></script>
+    <script src="/katex/contrib/auto-render.min.js"></script>
+    <title>Countdown · WAMO</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/scripts/room.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="/" class="brand"
+          ><img width="39" height="39" src="/assets/mark.svg" alt="" />Countdown<span>WAMO</span></a
+        >
+        <a id="editor" class="tool end" href="/creator" target="_blank" rel="noopener"
+          ><i data-icon="edit"></i> Slide editor</a
+        >
+        <div id="session" hidden class="row end">
+          <span id="connection" role="status"></span>
+          <button
+            class="square"
+            id="sound"
+            aria-label="Enable buzzer sounds"
+            title="Enable buzzer sounds"
+          >
+            <i data-icon="mute"></i>
+          </button>
+          <button class="square" id="wide" aria-label="Toggle focus view" title="Toggle focus view">
+            <i data-icon="expand"></i>
+          </button>
+          <button id="leave" class="plain"><i data-icon="exit"></i> Leave</button>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section id="landing">
+        <div class="poster">
+          <small>Washington Math Organization</small>
+          <h1>Think fast.<br /><em>Buzz first.</em></h1>
+          <p>Two players. One question at a time.<br />First to three points wins.</p>
+          <svg class="art" viewBox="0 0 560 330" aria-hidden="true">
+            <defs>
+              <linearGradient id="side">
+                <stop stop-color="#182dab" />
+                <stop offset=".45" stop-color="#416cff" />
+                <stop offset=".83" stop-color="#233cca" />
+                <stop offset="1" stop-color="#101e89" />
+              </linearGradient>
+              <linearGradient id="lid" x2=".9" y2=".25">
+                <stop stop-color="#daff91" />
+                <stop offset=".48" stop-color="#b3f64f" />
+                <stop offset="1" stop-color="#7bc413" />
+              </linearGradient>
+            </defs>
+            <g fill="none" stroke="#95a1f6" opacity=".4">
+              <ellipse cx="299" cy="207" rx="246" ry="98" transform="rotate(-12 299 207)" />
+              <ellipse cx="313" cy="196" rx="226" ry="92" transform="rotate(24 313 196)" />
+            </g>
+            <path d="m96 259 126 60 269-81-169-33Z" fill="#010c40" opacity=".34" />
+            <path
+              d="m105 207 0 26q0 10 14 16l166 64q13 5 26 0l165-64q15-6 15-16v-26"
+              fill="url(#side)"
+            />
+            <path
+              d="M119 194l166-64q13-5 26 0l165 64q30 13 0 26l-165 64q-13 5-26 0l-166-64q-30-13 0-26Z"
+              fill="#6583ff"
+              stroke="#95aeff"
+              stroke-width="2"
+            />
+            <ellipse
+              cx="298"
+              cy="197"
+              rx="118"
+              ry="48"
+              fill="#102174"
+              stroke="#14237f"
+              stroke-width="10"
+            />
+            <ellipse
+              cx="298"
+              cy="186"
+              rx="115"
+              ry="45"
+              fill="#2a42b5"
+              stroke="#8b9dff"
+              stroke-width="2"
+            />
+            <path d="M195 179v-36q0-51 103-51t103 51v36c0 67-206 67-206 0Z" fill="url(#lid)" />
+            <ellipse
+              cx="298"
+              cy="138"
+              rx="102"
+              ry="46"
+              fill="#c3fc65"
+              stroke="#e1ff96"
+              stroke-width="2"
+            />
+            <path d="m327 105-65 34 37 2-29 27 67-36-37-1Z" fill="#132577" />
+            <g stroke="#c3fc65" stroke-width="7" stroke-linecap="round">
+              <path d="m292 61 5-41m-42 49-21-27m101 28 31-28" />
+            </g>
+            <g
+              font-family="Computer Modern Serif,serif"
+              font-size="48"
+              fill="#d3dcff"
+              font-style="italic"
+            >
+              <text transform="translate(75 149) rotate(-16)">π</text>
+              <text transform="translate(423 86) rotate(15)">√x</text>
+              <text transform="translate(456 306) rotate(-10)">∑</text>
+            </g>
+          </svg>
+        </div>
+        <div class="gate">
+          <div class="toggle">
+            <button id="joinMode">Join a room</button><button id="hostMode">Host a room</button>
+          </div>
+          <h2 id="welcome">Ready to play?</h2>
+          <p id="guidance">Enter the room name and code from your host.</p>
+          <form id="entry">
+            <label
+              >Your name<input
+                id="nickname"
+                maxlength="40"
+                placeholder="First name"
+                required
+                autocomplete="off"
+            /></label>
+            <label
+              >Room name<input
+                id="code"
+                required
+                maxlength="24"
+                placeholder="e.g. OLYMPIAD"
+                pattern="[a-zA-Z0-9\-]+"
+                title="Letters, numbers and hyphens"
+                autocomplete="off"
+            /></label>
+            <label
+              ><span id="type">Join code</span
+              ><input id="key" required maxlength="160" autocomplete="off" placeholder="Code from host"
+            /></label>
+            <p role="alert" id="error"></p>
+            <button id="enter" class="primary">
+              <span id="begin">Join room</span><i data-icon="right"></i>
+            </button>
+          </form>
+          <button class="plain" id="practice">Open a practice room <i data-icon="arrow"></i></button>
+        </div>
+      </section>
+      <section id="lobby" hidden class="card">
+        <small id="lobbyname"></small>
+        <h1>Waiting for the host</h1>
+        <p>You’ll see the round here when you’re admitted.</p>
+      </section>
+      <section id="arena" hidden>
+        <div class="row roomhead">
+          <h1 id="roomname"></h1>
+          <span class="badge" id="role"></span>
+          <div class="row end" id="invite">
+            <span class="muted">Join code</span><b id="pin"></b
+            ><button id="share"><i data-icon="copy"></i>Copy invite</button>
+          </div>
+        </div>
+        <input id="link" aria-label="Invite link" readonly hidden />
+        <div class="workspace">
+          <div class="board">
+            <div class="versus" id="score"></div>
+            <div class="card stage">
+              <div class="row"><small id="questionNo"></small><span class="end" id="part"></span></div>
+              <div id="problem" class="math"></div>
+              <div class="clockline">
+                <div id="clock">—</div>
+                <div class="track"><div id="progress"></div></div>
+                <strong id="clockState"></strong>
+              </div>
+            </div>
+            <div class="notice row" id="news" role="status"></div>
+            <div id="hostControls">
+              <div class="row" id="transport">
+                <button id="restart" class="square" aria-label="Restart timer" title="Restart timer">
+                  <i data-icon="reset"></i>
+                </button>
+                <button id="pause">Start clock</button>
+                <button id="stop" class="square" title="End timer" aria-label="End timer">
+                  <i data-icon="stop"></i>
+                </button>
+                <button
+                  id="back"
+                  class="end square"
+                  title="Previous slide (left arrow)"
+                  aria-label="Previous slide"
+                >
+                  <i data-icon="left"></i>
+                </button>
+                <button id="next" class="primary">Next slide<i data-icon="right"></i></button>
+              </div>
+              <div id="confirm" role="group" aria-label="Confirm action" hidden>
+                <strong id="prompt"></strong>
+                <div class="row">
+                  <button id="cancel">Cancel</button><button class="dark" id="accept">Confirm</button>
+                </div>
+              </div>
+            </div>
+            <div id="player">
+              <button id="buzz"><i data-icon="bolt"></i><span>Buzz in</span><kbd>Space</kbd></button>
+            </div>
+          </div>
+          <aside class="card" id="hostPanel">
+            <div class="tabs">
+              <button id="peopleTab" data-page="people">
+                <i data-icon="users"></i>People <b id="count"></b>
+              </button>
+              <button id="slidesTab" data-page="slides"><i data-icon="slides"></i>Slides</button
+              ><button id="setupTab" data-page="setup"><i data-icon="tune"></i>Setup</button>
+            </div>
+            <div id="people" class="panel">
+              <div class="row line">
+                <label class="switch"><input type="checkbox" id="waiting" />Waiting room</label
+                ><button id="hide" class="plain end">Hide viewers</button>
+              </div>
+              <div id="roster"></div>
+            </div>
+            <div id="slides" class="panel" hidden>
+              <div class="row line">
+                <a href="/creator" target="_blank" rel="noopener"><i data-icon="edit"></i>Slide editor</a
+                ><button id="import" class="end">Load slides</button>
+              </div>
+              <div id="imports" hidden>
+                <label
+                  >Upload a deck<input id="upload" type="file" accept=".json,application/json"
+                /></label>
+                <label>Or paste JSON<textarea id="json" rows="3"></textarea></label>
+                <div class="row">
+                  <button id="aime">AIME example</button
+                  ><button id="use" class="primary end">Use JSON</button>
+                </div>
+              </div>
+              <div class="row">
+                <button class="plain" id="download">Download JSON</button
+                ><button class="plain end" id="copy">Copy JSON</button>
+              </div>
+              <textarea hidden id="copyText" aria-label="Copy slide JSON" readonly></textarea>
+              <div id="deck"></div>
+            </div>
+            <div id="setup" hidden class="panel">
+              <label class="switch"
+                ><input type="checkbox" id="reading" />Read before starting clock</label
+              >
+              <p>On timed slides, players can buzz while you read. Then start the full clock.</p>
+              <form id="edit">
+                <div id="fields"></div>
+                <button class="dark">Save players &amp; scores</button>
+              </form>
+              <div class="row">
+                <button id="resetScores">Reset scores</button
+                ><button class="danger" id="reset">Reset match</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+      <div id="message" hidden role="status"></div>
+    </main>
+  </body>
+</html>
