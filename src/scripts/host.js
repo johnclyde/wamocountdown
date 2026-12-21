@@ -1,4 +1,5 @@
 import { $, icon, esc, math, parse, download, copy } from './ui.js'
+import { describe, destination, forward } from './steps.mjs'
 export function hostControls(action, note) {
   let live,
     pending,
@@ -22,7 +23,8 @@ export function hostControls(action, note) {
     $('confirm').hidden = true
     prev?.focus({ preventScroll: true })
   }
-  function ask(text, kind, value, id) {
+  function ask(text, kind, value, id, label = 'Confirm') {
+    $('accept').textContent = label
     const prev = pending?.prev || document.activeElement
     pending = { kind, value, id, prev }
     $('prompt').textContent = text
@@ -40,28 +42,36 @@ export function hostControls(action, note) {
   }
   function move(i) {
     const m = board()
-    if (!m.deck[i] || i === m.slide) return
-    const q = m.deck[i]
-    const label = q.timeMS
-      ? m.reading
-        ? 'open buzzers for reading'
-        : 'start the ' + q.timeMS / 1000 + 's clock'
-      : q.statement.startsWith('Answer:')
-        ? 'show the answer'
-        : 'show an untimed slide'
-    ask(
-      'Go to slide ' +
-        (i + 1) +
-        ' and ' +
-        label +
-        '?' +
-        (m.buzz !== null ? ' This ends the current answer.' : ''),
-      'move',
-      i,
-    )
+    if (i === m.slide && m.scoreView) return action('scoreView', false)
+    const step = destination(m, i)
+    if (!step || i === m.slide) return
+    const warning =
+      m.buzz !== null
+        ? ' This ends the current answer.'
+        : ['running', 'paused', 'reading'].includes(m.clock)
+          ? ' This ends the current problem.'
+          : ''
+    ask(step.prompt + warning, 'move', i, undefined, step.label)
   }
-  $('back').onclick = () => move(board().slide - 1)
-  $('next').onclick = () => move(board().slide + 1)
+  $('back').onclick = () => (board().scoreView ? action('scoreView', false) : move(board().slide - 1))
+  $('next').onclick = () => {
+    const m = board(),
+      step = forward(m)
+    if (step.disabled) return
+    if (step.kind === 'score') {
+      cancel()
+      return action('scoreView', true)
+    }
+    if (step.kind === 'reset')
+      return ask(
+        'Start a new match with these players and clear both scores?',
+        'reset',
+        undefined,
+        undefined,
+        'New match',
+      )
+    move(m.slide + 1)
+  }
   $('restart').onclick = () => ask('Reset the timer and open both buzzers?', 'restart')
   $('stop').onclick = () => ask('End the timer and close both buzzers?', 'stop')
   $('pause').onclick = () => action(board().clock === 'running' ? 'pause' : 'start')
@@ -204,7 +214,7 @@ export function hostControls(action, note) {
       })
     }
     Array.from($('deck').children).forEach((b, i) => {
-      b.disabled = i === m.slide
+      b.disabled = i === m.slide && !m.scoreView
     })
   }
   function load(text) {
@@ -276,15 +286,27 @@ export function hostControls(action, note) {
     const m = data.match
     if (
       live &&
-      ['round', 'buzz', 'clock', 'scores', 'seats', 'ruling'].some(
+      ['round', 'buzz', 'clock', 'scores', 'seats', 'ruling', 'reading'].some(
         (k) => JSON.stringify(board()[k]) !== JSON.stringify(m[k]),
       )
     )
       cancel()
     live = data
     $('pin').textContent = data.pin
-    $('back').disabled = m.slide === 0
-    $('next').disabled = m.slide === m.total - 1
+    const step = forward(m)
+    const prev = m.scoreView
+      ? 'Back to ' + (m.question.timeMS ? 'problem' : 'answer')
+      : m.slide
+        ? 'Back to ' +
+          describe(m.deck[m.slide - 1], m.number - Number(!!m.question.timeMS)).title.toLowerCase()
+        : 'Back'
+    $('back').disabled = !m.scoreView && m.slide === 0
+    $('back').ariaLabel = prev
+    $('back').title = prev + ' (←)'
+    $('next').disabled = !!step.disabled
+    $('nextLabel').textContent = step.label
+    $('next').title = step.label + ' (→)'
+    for (const id of ['restart', 'stop', 'pause']) $(id).hidden = m.scoreView || !m.question.timeMS
     $('waiting').checked = live.waiting
     $('reading').checked = m.reading
     $('restart').disabled = !m.question.timeMS || m.buzz !== null
